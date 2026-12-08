@@ -12,7 +12,7 @@ Open `index.html` in a current desktop Chrome, Edge, or Firefox browser. No inst
 4. Compare the paper with the source. Edit question or option text as needed. Attach diagram/formula screenshots where something is missing.
 5. Use **Download PDF** for a direct A4 PDF download. No print dialog is needed. Or download the paper as a portable HTML file with embedded images.
 
-Only questions, options, marks and passages are extracted. Student identifiers, response selections, scores and correctness indicators are excluded. There is no answer-key export. Paper text remains editable until export.
+Questions, options, marks and passages are extracted. Options explicitly marked correct by Score Checker are highlighted in the preview, PDF and HTML. Multiple correct options are supported. Student identifiers, response selections and score columns are excluded. Unmarked correct answers are not inferred. Paper text remains editable until export.
 
 ## Media and mathematics
 

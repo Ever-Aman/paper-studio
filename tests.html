@@ -4,7 +4,10 @@ document.querySelector('iframe').onload=async function(){
  function check(name,fn){try{fn();results.push('PASS '+name);}catch(e){results.push('FAIL '+name+': '+e.message);}}
  function assert(v,message){if(!v)throw Error(message||'Assertion failed');}
  check('Extracts questions, options and marks',()=>{let r=p.parse(p.demo);assert(r.items.length===2);assert(r.items[0].marks===1);assert(r.items[0].options.length===2);});
- check('Excludes answers, scores, correctness, option IDs',()=>{const r=JSON.stringify(p.parse(p.demo));assert(!/PRIVATE|Your answer|Correct option|1111111112|qwr-option-correct|✓/.test(r));});
+ check('Excludes student responses, scores and option IDs',()=>{const r=JSON.stringify(p.parse(p.demo));assert(!/PRIVATE|Your answer|Correct option|1111111112|qwr-option-correct|✓/.test(r));});
+ check('Highlights official correct options, not student selections',()=>{const html=p.demo.replace('class="qwr-option">1111111111','class="qwr-option qwr-option-selected">1111111111');const r=p.parse(html);assert(JSON.stringify(r.items[0].correctOptions)==='[1]');p.importHTML(html);assert(w.document.querySelectorAll('.correct-answer').length===1);assert(w.document.querySelector('.correct-answer .option-body').textContent.trim()==='2');assert(w.document.querySelector('.answer-tag').textContent==='Correct answer');});
+ check('Supports multiple correct answers without guessing unmarked answers',()=>{const r=p.parse(p.demo.replace('class="qwr-option">1111111111','class="qwr-option qwr-option-correct">1111111111'));assert(JSON.stringify(r.items[0].correctOptions)==='[0,1]');assert(r.items[1].correctOptions.length===0);});
+ check('Input fields have no example placeholders',()=>{assert(w.document.querySelectorAll('input[placeholder],textarea[placeholder]').length===0);});
  check('Preserves native fractions and SVG diagrams',()=>{let r=p.parse(p.demo);assert(r.items[0].content.includes('<mfrac>'));assert(r.items[1].content.includes('<svg'));assert(r.items[1].content.includes('<rect'));});
  check('Preserves italic mathematical text in options',()=>{let r=p.parse(p.demo.replace('1111111111 : 1','1111111111 : <i>x</i>'));assert(r.items[0].options[0].includes('<i>x</i>'));});
  check('Rejects plain-text and unfamiliar formats',()=>{let failed=false;try{p.parse('PRIVATE student details');}catch{failed=true;}assert(failed);});
