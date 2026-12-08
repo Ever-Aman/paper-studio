@@ -1,0 +1,110 @@
+'use strict';
+(() => {
+const $=id=>document.getElementById(id);
+const state={items:[],warnings:[]};
+const HTML_TAGS=new Set('p div span br b strong i em u sub sup ul ol li table thead tbody tfoot tr td th blockquote pre code h3 h4 hr img'.split(' '));
+const MATH_TAGS=new Set('math mrow mi mn mo mtext mspace ms mfrac msqrt mroot msub msup msubsup munder mover munderover mfenced mtable mtr mtd menclose mpadded mphantom mstyle semantics'.split(' '));
+const SVG_TAGS=new Set('svg g path rect circle ellipse line polyline polygon text tspan defs use symbol'.split(' '));
+let mediaSequence=0;
+function fragment(html){const t=document.createElement('template');t.innerHTML=html;return t.content;}
+function clean(input){
+ const holder=fragment(input);
+ holder.querySelectorAll('.katex,mjx-container').forEach(el=>{const math=el.querySelector('math');if(math)el.replaceWith(math.cloneNode(true));});
+ const prefix='m'+(++mediaSequence)+'-';const ids=new Map(Array.from(holder.querySelectorAll('[id]')).map(el=>[el.id,prefix+el.id]));
+ function copy(node){
+  if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.textContent);
+  if(node.nodeType!==Node.ELEMENT_NODE)return document.createDocumentFragment();
+  const tag=node.localName.toLowerCase();
+  if(['script','style','iframe','object','embed','link','meta','input','button','textarea','select','annotation','annotation-xml'].includes(tag)||node.matches('.qwr-your-answer,.fas,.fa,[title="Correct option"],[title="Your answer"]'))return document.createDocumentFragment();
+  if(tag==='canvas'){const p=document.createElement('span');p.className='missing-media';p.textContent='Canvas diagram missing. Attach a screenshot of this diagram.';return p;}
+  if(tag==='img'){
+   const src=node.getAttribute('src')||'';
+   if(!/^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i.test(src)){
+    const p=document.createElement('span');p.className='missing-media';p.textContent='Image missing. Attach the original diagram or a screenshot.';return p;
+   }
+   const img=document.createElement('img');img.src=src;img.alt=node.getAttribute('alt')||'Question diagram';return img;
+  }
+  let out;
+  if(MATH_TAGS.has(tag)){out=document.createElementNS('http://www.w3.org/1998/Math/MathML',tag);for(const a of ['display','mathvariant','stretchy','fence','separator','lspace','rspace','columnalign','rowalign','linethickness'])if(node.hasAttribute(a))out.setAttribute(a,node.getAttribute(a));}
+  else if(SVG_TAGS.has(tag)){
+   out=document.createElementNS('http://www.w3.org/2000/svg',tag);
+   for(const a of ['viewBox','width','height','d','x','y','x1','y1','x2','y2','cx','cy','r','rx','ry','points','transform','stroke-width','font-size','text-anchor','preserveAspectRatio'])if(node.hasAttribute(a))out.setAttribute(a,node.getAttribute(a));
+   for(const a of ['fill','stroke']){const v=node.getAttribute(a);if(v&&/^(none|currentColor|[a-z]+|#[a-f0-9]{3,8})$/i.test(v))out.setAttribute(a,v);}
+   if(node.id)out.id=ids.get(node.id);
+   if(tag==='use'){const ref=node.getAttribute('href')||node.getAttribute('xlink:href')||'';if(ref.startsWith('#')&&ids.has(ref.slice(1)))out.setAttribute('href','#'+ids.get(ref.slice(1)));else{const p=document.createElement('span');p.className='missing-media';p.textContent='Formula drawing reference missing. Attach a screenshot.';return p;}}
+  }else if(HTML_TAGS.has(tag)){out=document.createElement(tag);for(const a of ['colspan','rowspan']){const v=node.getAttribute(a);if(v&&/^\d{1,2}$/.test(v))out.setAttribute(a,v);}}
+  else out=document.createDocumentFragment();
+  for(const child of node.childNodes)out.append(copy(child));return out;
+ }
+ const result=document.createElement('div');for(const node of holder.childNodes)result.append(copy(node));return result.innerHTML;
+}
+function parse(html){
+ const root=fragment(html);let table=root.querySelector('.qwr-table');
+ if(!table)table=Array.from(root.querySelectorAll('table')).find(t=>{const h=Array.from(t.rows[0]?.cells||[]).map(c=>c.textContent.trim().toLowerCase());return h.includes('question')&&h.some(x=>x.includes('mark'));});
+ if(!table)throw Error('No Score Checker question table found. Use normal paste, or open a saved HTML page. Plain-text paste cannot reliably separate questions from responses.');
+ const header=Array.from(table.rows[0]?.cells||[]).map(c=>c.textContent.trim().toLowerCase());
+ const qi=header.indexOf('question'),mi=header.findIndex(x=>x.includes('mark'));
+ if(qi<0||mi<0)throw Error('The question table has an unfamiliar layout. No paper was imported.');
+ const items=[];const seen=new Set();let skipped=0;
+ for(const row of Array.from(table.rows).slice(1)){
+  const cells=Array.from(row.cells);const cell=cells[qi];if(!cell)continue;
+  const id=cells[0]?.textContent.trim();if(id&&seen.has(id))continue;if(id)seen.add(id);
+  const markText=cells[mi]?.textContent.trim()||'';const mark=markText.match(/^[\d.]+/);const marks=mark?Number(mark[0]):null;
+  if(marks===0&&/hall ticket|are you sure|registered by you/i.test(cell.textContent)){skipped++;continue;}
+  let prompt=cell.querySelector('.qp-content');let options=Array.from(cell.querySelectorAll('.qwr-option'));
+  if(!prompt){prompt=cell.cloneNode(true);prompt.querySelectorAll('.qwr-option,.qwr-your-answer,.fas,.fa').forEach(e=>e.remove());if(/options/i.test(prompt.textContent)&&!options.length)throw Error('Options lost their formatting. Open a saved HTML version of the page instead.');Array.from(prompt.children).filter(e=>e.textContent.trim()==='Options').forEach(e=>e.remove());}
+  const content=clean(prompt.innerHTML);const type=markText.match(/MCQ|MSQ|NAT|SA|NUMERIC/i)?.[0]||'';
+  const passage=!mark&&/comprehension|passage|directions/i.test(cell.textContent);
+  const optionHtml=options.map(o=>{const copy=o.cloneNode(true);copy.querySelectorAll('.qwr-your-answer,i.fas,i.fa,i[title="Correct option"],svg[aria-hidden="true"]').forEach(e=>e.remove());const first=Array.from(copy.childNodes).find(n=>n.nodeType===Node.TEXT_NODE&&n.textContent.trim());if(first)first.textContent=first.textContent.replace(/^\s*\d{8,}\s*:\s*/,'');return clean(copy.innerHTML);});
+  if(content.trim())items.push({content,options:optionHtml,marks,type,passage});
+ }
+ if(!items.length)throw Error('No questions found. The current paper has been kept.');
+ return {items,skipped};
+}
+function sync(){
+ $('preview-title').textContent=$('paper-title').value.trim()||'Question Paper';
+ const term=$('term').value,year=$('year').value.trim();
+ const validYear=!term||(/^\d{4}$/.test(year)&&Number(year)>=2000);
+ $('preview-meta').textContent=[term?[term,year].filter(Boolean).join(' '):'',$('exam').value.trim()].filter(Boolean).join(' — ');
+ $('preview-instructions').textContent=$('instructions').value.trim();
+ const questions=$('questions').querySelectorAll('.question:not(.passage)').length;
+ const missing=$('questions').querySelectorAll('.missing-media').length;
+ $('count').textContent=questions?questions+' questions':'No questions yet';
+ $('print').disabled=!questions||!!missing||!validYear;$('download').disabled=!questions||!!missing||!validYear;$('clear').disabled=!state.items.length;
+ $('status').textContent=questions?(missing?`${questions} questions imported. Replace or remove ${missing} missing media placeholder(s) before export.`:`${questions} questions ready. Review formulas and diagrams before exporting.`):'Ready when you are.';
+ const tex=/\\\(|\\\[|\\frac\b|\\sqrt\b|\$[^$\n]+\$/.test($('questions').textContent);
+ const notices=[...state.warnings];if(!validYear)notices.push('Enter a four-digit year from 2000 onward for the selected term.');if(missing)notices.push('Some media did not arrive. Use “Attach figure / formula” under the affected question.');if(tex)notices.push('Raw LaTeX detected. This version does not typeset LaTeX; attach a correctly rendered formula image before sharing.');
+ $('notice').hidden=!notices.length;$('notice').textContent=notices.join(' ');
+}
+function editable(el){el.contentEditable='true';el.classList.add('editable');el.setAttribute('aria-label','Edit question or option text');el.addEventListener('input',sync);el.addEventListener('paste',e=>{e.preventDefault();const sel=window.getSelection();if(!sel.rangeCount)return;const range=sel.getRangeAt(0);if(!el.contains(range.commonAncestorContainer))return;const html=e.clipboardData.getData('text/html');const safe=html?fragment(clean(html)):document.createTextNode(e.clipboardData.getData('text/plain'));range.deleteContents();range.insertNode(safe);sync();});}
+function render(){
+ $('questions').replaceChildren();let n=0,p=0;
+ for(const item of state.items){
+  const section=document.createElement('section');section.className='question'+(item.passage?' passage':'');
+  const head=document.createElement('div');head.className='q-head';const label=document.createElement('span');label.className='q-label';label.textContent=item.passage?'PASSAGE '+(++p):'QUESTION '+(++n);const mark=document.createElement('span');mark.textContent=[item.type,item.marks===null?'':item.marks+' mark'+(item.marks===1?'':'s')].filter(Boolean).join(' · ');head.append(label,mark);
+  const content=document.createElement('div');content.className='q-content';content.innerHTML=item.content;editable(content);section.append(head,content);
+  if(item.options.length){const list=document.createElement('ol');list.className='options';for(const o of item.options){const li=document.createElement('li'),body=document.createElement('span');body.className='option-body';body.innerHTML=o;editable(body);li.append(body);list.append(li);}section.append(list);}
+  const tools=document.createElement('div');tools.className='q-tools';const input=document.createElement('input');input.type='file';input.accept='image/png,image/jpeg,image/webp,image/gif';input.hidden=true;const attach=document.createElement('button');attach.textContent='Attach figure / formula';attach.onclick=()=>input.click();input.onchange=()=>attachImage(input.files[0],section);
+  const remove=document.createElement('button');remove.textContent='Remove '+(item.passage?'passage':'question');remove.onclick=()=>{state.items=state.items.filter(x=>x!==item);section.remove();let q=0,pass=0;$('questions').querySelectorAll('.question').forEach(s=>s.querySelector('.q-label').textContent=s.classList.contains('passage')?'PASSAGE '+(++pass):'QUESTION '+(++q));sync();};tools.append(attach,input,remove);section.append(tools);$('questions').append(section);
+ }sync();
+}
+async function attachImage(file,section){
+ if(!file)return;if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||file.size>20*1024*1024){alert('Choose a PNG, JPEG, WebP or GIF image smaller than 20 MB.');return;}
+ const reader=new FileReader();reader.onerror=()=>alert('The image could not be read.');reader.onload=()=>{const img=document.createElement('img');img.alt='Attached question diagram or formula';img.src=reader.result;const missing=section.querySelector('.missing-media');if(missing)missing.replaceWith(img);else section.querySelector('.q-content').append(img);sync();};reader.readAsDataURL(file);
+}
+function importHTML(html){
+ if(html.length>25*1024*1024){$('notice').hidden=false;$('notice').textContent='This page is larger than 25 MB. Copy only the question table or use smaller images.';return;}
+ try{const parsed=parse(html);state.items=parsed.items;state.warnings=[];render();$('status').textContent+=' Student responses, results and score columns were excluded.';}catch(error){$('notice').hidden=false;$('notice').textContent=error.message;}
+}
+$('paste').addEventListener('paste',e=>{e.preventDefault();const html=e.clipboardData.getData('text/html');if(!html){$('notice').hidden=false;$('notice').textContent='Only plain text arrived. Copy normally (not “paste as plain text”), or open a saved HTML version. Diagrams and formula structure cannot be recovered from plain text.';return;}importHTML(html);});
+$('paste').addEventListener('beforeinput',e=>e.preventDefault());
+$('html-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;if(file.size>25*1024*1024){alert('Choose an HTML file smaller than 25 MB.');return;}try{importHTML(await file.text());}catch{alert('The HTML file could not be read.');}e.target.value='';};
+for(const id of ['paper-title','term','year','exam','instructions'])$(id).addEventListener('input',sync);
+$('clear').onclick=()=>{state.items=[];state.warnings=[];render();};
+$('print').onclick=async()=>{sync();if($('print').disabled)return;await document.fonts.ready;const images=Array.from($('questions').querySelectorAll('img'));try{await Promise.all(images.map(img=>img.decode()));window.print();}catch{$('notice').hidden=false;$('notice').textContent='An attached image did not load. Replace or remove it before printing.';}};
+$('download').onclick=()=>{sync();if($('download').disabled)return;const paper=$('paper').cloneNode(true);paper.querySelectorAll('.q-tools').forEach(e=>e.remove());paper.querySelectorAll('[contenteditable]').forEach(e=>{e.removeAttribute('contenteditable');e.removeAttribute('aria-label');});const css='body{max-width:180mm;margin:20px auto;padding:16px;color:#222;font:11pt/1.5 Georgia,serif}h2{font-size:22pt}.paper-header{border-bottom:2px solid #333;margin-bottom:24px}.paper-kicker,.q-head,.paper-footer{font:9pt Arial,sans-serif}.q-head{display:flex;justify-content:space-between}.q-label{font-weight:bold}.question{margin:24px 0;break-inside:avoid}.passage{break-inside:auto}img,svg{max-width:100%;height:auto}img{max-height:180mm;object-fit:contain}table{width:100%;border-collapse:collapse}td,th{border:1px solid #aaa;padding:6px}.options li{padding:4px 0}.paper-footer{border-top:1px solid #aaa;padding-top:10px}@page{size:A4;margin:16mm}@media print{body{max-width:none;padding:0;margin:0}}';const title=document.createElement('span');title.textContent=$('preview-title').textContent;const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>'+title.innerHTML+'</title><style>'+css+'</style><body>'+paper.outerHTML+'</body></html>';const url=URL.createObjectURL(new Blob([html],{type:'text/html'}));const a=document.createElement('a');a.href=url;a.download=($('preview-title').textContent.replace(/[^\w -]/g,'').trim()||'question-paper')+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+const demo='<table class="qwr-table"><tr><th>ID</th><th>Question</th><th>Mark / Type</th><th>Answer</th><th>Score</th></tr><tr><td>1234567890</td><td><div class="qp-content">Evaluate <math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mrow><mn>1</mn><mo>+</mo><mn>3</mn></mrow><mn>2</mn></mfrac></math>.</div><span class="qwr-option">1111111111 : 1</span><span class="qwr-option qwr-option-correct">1111111112 : 2<i title="Correct option">✓</i><span class="qwr-your-answer">Your answer</span></span></td><td>1.0<br>MCQ</td><td>PRIVATE ANSWER</td><td>PRIVATE SCORE</td></tr><tr><td>1234567891</td><td><div class="qp-content">Find the area of this rectangle.<svg xmlns="http://www.w3.org/2000/svg" width="240" height="100" viewBox="0 0 240 100"><rect x="20" y="20" width="180" height="60" fill="none" stroke="black"/><text x="100" y="15" font-size="13">6 cm</text><text x="205" y="55" font-size="13">2 cm</text></svg></div><span class="qwr-option">1111111113 : 8 cm²</span><span class="qwr-option">1111111114 : 12 cm²</span></td><td>2.0<br>MCQ</td><td>PRIVATE</td><td>PRIVATE</td></tr></table>';
+$('example').onclick=()=>{importHTML(demo);$('paper-title').value='Mathematics — Sample Paper';$('term').value='Sept';$('year').value='2026';$('exam').value='Quiz 2';sync();};
+// Test-only exports stay local; the app does not request clipboard or network access.
+window.PaperStudio={parse,clean,importHTML,demo};sync();
+})();

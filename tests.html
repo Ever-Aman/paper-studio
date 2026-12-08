@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Paper Studio checks</title><h1>Paper Studio checks</h1><pre id="result">Running…</pre><iframe src="index.html" title="Test application" hidden></iframe><script>
+document.querySelector('iframe').onload=function(){
+ const w=this.contentWindow,p=w.PaperStudio,results=[];
+ function check(name,fn){try{fn();results.push('PASS '+name);}catch(e){results.push('FAIL '+name+': '+e.message);}}
+ function assert(v,message){if(!v)throw Error(message||'Assertion failed');}
+ check('Extracts questions, options and marks',()=>{let r=p.parse(p.demo);assert(r.items.length===2);assert(r.items[0].marks===1);assert(r.items[0].options.length===2);});
+ check('Excludes answers, scores, correctness, option IDs',()=>{const r=JSON.stringify(p.parse(p.demo));assert(!/PRIVATE|Your answer|Correct option|1111111112|qwr-option-correct|✓/.test(r));});
+ check('Preserves native fractions and SVG diagrams',()=>{let r=p.parse(p.demo);assert(r.items[0].content.includes('<mfrac>'));assert(r.items[1].content.includes('<svg'));assert(r.items[1].content.includes('<rect'));});
+ check('Preserves italic mathematical text in options',()=>{let r=p.parse(p.demo.replace('1111111111 : 1','1111111111 : <i>x</i>'));assert(r.items[0].options[0].includes('<i>x</i>'));});
+ check('Rejects plain-text and unfamiliar formats',()=>{let failed=false;try{p.parse('PRIVATE student details');}catch{failed=true;}assert(failed);});
+ check('Strips scripts, event handlers, links, frames and styles',()=>{const safe=p.clean('<script>parent.attacked=1<\/script><img src="https://evil.example/a" onerror="parent.attacked=1"><iframe src="https://evil.example"></iframe><p style="background:url(https://evil.example)">Safe</p><a href="javascript:alert(1)">Text</a>');assert(!/script|onerror|evil\.example|iframe|style=|href=/.test(safe));assert(safe.includes('Safe'));assert(safe.includes('missing-media'));assert(!w.attacked);});
+ check('Blocks SVG external references and embedded objects',()=>{let safe=p.clean('<svg><use href="https://evil.example/x.svg#x"/><foreignObject><iframe src="https://evil.example"></iframe></foreignObject></svg>');assert(!safe.includes('evil.example'));assert(safe.includes('missing-media'));});
+ check('Keeps SVG local references unique',()=>{const html='<svg><defs><path id="a" d="M0 0 L10 10"/></defs><use href="#a"/></svg>';const a=p.clean(html),b=p.clean(html);assert(a.includes('href="#m'));assert(a!==b);});
+ check('Uses MathML once for KaTeX rendered math',()=>{const safe=p.clean('<span class="katex"><span class="katex-mathml"><math><mi>x</mi></math></span><span class="katex-html">DUPLICATE</span></span>');assert(safe.includes('<math'));assert(!safe.includes('DUPLICATE'));});
+ check('Missing media blocks export',()=>{p.importHTML(p.demo.replace('Evaluate ','<img src="https://example.com/chart.png">Evaluate '));assert(w.document.getElementById('print').disabled);assert(w.document.querySelectorAll('.missing-media').length===1);});
+ check('Confirmation rows skipped; passages retained',()=>{const html=p.demo.replace('</tr><tr>','</tr><tr><td>999999999</td><td><div class="qp-content">Are you sure? Cross check your hall ticket.</div></td><td>0.0 MCQ</td></tr><tr><td>888888888</td><td><div class="qp-content">Read this passage.</div></td><td></td></tr><tr>');const r=p.parse(html);assert(r.skipped===1);assert(r.items.length===3);assert(r.items[0].passage);});
+ check('Duplicate question tables are not duplicated',()=>{assert(p.parse(p.demo+p.demo).items.length===2);});
+ document.getElementById('result').textContent=results.join('\n')+'\n\n'+results.filter(x=>x.startsWith('PASS')).length+'/'+results.length+' checks passed';
+};
+</script>
