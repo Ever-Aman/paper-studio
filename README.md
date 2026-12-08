@@ -41,3 +41,7 @@ To run the browser self-checks, serve this folder locally, then open `tests.html
 UI reference: [21st Preview Toolbar](https://21st.dev/@aadixc0de/components/preview-toolbar). The implementation uses native browser controls and no fetched component code.
 
 PDF export uses bundled jsPDF and html-to-image. Pages contain rendered images to preserve formulas and diagrams; PDF text is not selectable or searchable. Longer content is split at available whitespace. Third-party licenses are in `vendor/`.
+
+## Import a saved page with diagrams
+
+On the source page use Ctrl+S and choose **Webpage, Complete**. Save it in a new folder. The HTML file and its companion `_files` folder must remain together. In Paper Studio select **Open page + images**, then choose that parent folder. Only files in the folder you select are read, locally. Referenced PNG, JPEG, GIF, WebP and standalone SVG diagrams are embedded before extraction. Ambiguous filenames are not guessed. If the browser did not save an image, attach it or a screenshot manually.

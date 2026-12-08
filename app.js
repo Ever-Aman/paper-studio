@@ -78,7 +78,7 @@ function sync(){
  const notices=[...state.warnings];if(questions&&year&&!validYear)notices.push('Enter a four-digit year from 2000 onward.');if(missing)notices.push('Some media did not arrive. Use “Attach figure / formula” under the affected question.');if(tex)notices.push('Raw LaTeX detected. This version does not typeset LaTeX; attach a correctly rendered formula image before sharing.');
  $('notice').hidden=!notices.length;$('notice').textContent=notices.join(' ');
 }
-function editable(el){el.contentEditable='true';el.classList.add('editable');el.setAttribute('aria-label','Edit question or option text');el.addEventListener('input',sync);el.addEventListener('paste',e=>{e.preventDefault();const sel=window.getSelection();if(!sel.rangeCount)return;const range=sel.getRangeAt(0);if(!el.contains(range.commonAncestorContainer))return;const html=e.clipboardData.getData('text/html');const safe=html?fragment(clean(html)):document.createTextNode(e.clipboardData.getData('text/plain'));range.deleteContents();range.insertNode(safe);sync();});}
+function editable(el){el.contentEditable='true';el.classList.add('editable');el.setAttribute('aria-label','Edit question or option text');el.addEventListener('input',sync);el.addEventListener('paste',e=>{e.preventDefault();const imageFile=Array.from(e.clipboardData.files).find(f=>/^image\/(png|jpeg|webp|gif)$/.test(f.type));if(imageFile){attachImage(imageFile,el.closest('.question'));return;}const sel=window.getSelection();if(!sel.rangeCount)return;const range=sel.getRangeAt(0);if(!el.contains(range.commonAncestorContainer))return;const html=e.clipboardData.getData('text/html');const safe=html?fragment(clean(html)):document.createTextNode(e.clipboardData.getData('text/plain'));range.deleteContents();range.insertNode(safe);sync();});}
 function render(){
  $('questions').replaceChildren();let n=0,p=0;
  for(const item of state.items){
@@ -101,6 +101,7 @@ function importHTML(html){
 $('paste').addEventListener('paste',e=>{e.preventDefault();const html=e.clipboardData.getData('text/html');if(!html){$('notice').hidden=false;$('notice').textContent='Only plain text arrived. Copy normally (not “paste as plain text”), or open a saved HTML version. Diagrams and formula structure cannot be recovered from plain text.';return;}importHTML(html);});
 $('paste').addEventListener('beforeinput',e=>e.preventDefault());
 $('html-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;if(file.size>25*1024*1024){alert('Choose an HTML file smaller than 25 MB.');return;}try{importHTML(await file.text());}catch{alert('The HTML file could not be read.');}e.target.value='';};
+$('page-folder').onchange=async e=>{if(!e.target.files.length)return;$('status').textContent='Reading the saved page and its images…';try{const result=await window.PaperSavedPage.embedSavedPage(e.target.files);importHTML(result.html);}catch(error){sync();$('notice').hidden=false;$('notice').textContent=error.message;}e.target.value='';};
 for(const id of ['paper-title','term','year','exam','instructions'])$(id).addEventListener('input',sync);
 $('clear').onclick=()=>{state.items=[];state.warnings=[];render();};
 $('print').onclick=async()=>{
