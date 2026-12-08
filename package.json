@@ -1,0 +1,15 @@
+{
+  "name": "paper-maker",
+  "version": "1.0.0",
+  "description": "Browser-only question paper maker with direct PDF download",
+  "scripts": {
+    "check": "node --check app.js && node --check pdf.js"
+  },
+  "keywords": [],
+  "author": "",
+  "dependencies": {
+    "html-to-image": "1.11.13",
+    "jspdf": "4.2.1"
+  },
+  "private": true
+}

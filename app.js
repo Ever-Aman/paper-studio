@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 const $=id=>document.getElementById(id);
-const state={items:[],warnings:[]};
+const state={items:[],warnings:[],pdfBusy:false};
 const HTML_TAGS=new Set('p div span br b strong i em u sub sup ul ol li table thead tbody tfoot tr td th blockquote pre code h3 h4 hr img'.split(' '));
 const MATH_TAGS=new Set('math mrow mi mn mo mtext mspace ms mfrac msqrt mroot msub msup msubsup munder mover munderover mfenced mtable mtr mtd menclose mpadded mphantom mstyle semantics'.split(' '));
 const SVG_TAGS=new Set('svg g path rect circle ellipse line polyline polygon text tspan defs use symbol'.split(' '));
@@ -62,18 +62,19 @@ function parse(html){
  return {items,skipped};
 }
 function sync(){
- $('preview-title').textContent=$('paper-title').value.trim()||'Question Paper';
+ $('preview-title').textContent=$('paper-title').value.trim()||'Subject Name';
  const term=$('term').value,year=$('year').value.trim();
- const validYear=!term||(/^\d{4}$/.test(year)&&Number(year)>=2000);
+ const validYear=/^\d{4}$/.test(year)&&Number(year)>=2000;
+ const complete=!!($('paper-title').value.trim()&&term&&validYear&&$('exam').value.trim());
  $('preview-meta').textContent=[term?[term,year].filter(Boolean).join(' '):'',$('exam').value.trim()].filter(Boolean).join(' — ');
  $('preview-instructions').textContent=$('instructions').value.trim();
  const questions=$('questions').querySelectorAll('.question:not(.passage)').length;
  const missing=$('questions').querySelectorAll('.missing-media').length;
  $('count').textContent=questions?questions+' questions':'No questions yet';
- $('print').disabled=!questions||!!missing||!validYear;$('download').disabled=!questions||!!missing||!validYear;$('clear').disabled=!state.items.length;
- $('status').textContent=questions?(missing?`${questions} questions imported. Replace or remove ${missing} missing media placeholder(s) before export.`:`${questions} questions ready. Review formulas and diagrams before exporting.`):'Ready when you are.';
+ $('print').disabled=!questions||!!missing||!complete||state.pdfBusy;$('download').disabled=!questions||!!missing||!complete;$('clear').disabled=!state.items.length;
+ $('status').textContent=questions?(!complete?'Enter subject name, term, year and exam to enable downloads.':missing?`${questions} questions imported. Replace or remove ${missing} missing media placeholder(s) before export.`:`${questions} questions ready. Review formulas and diagrams before exporting.`):'Ready when you are.';
  const tex=/\\\(|\\\[|\\frac\b|\\sqrt\b|\$[^$\n]+\$/.test($('questions').textContent);
- const notices=[...state.warnings];if(!validYear)notices.push('Enter a four-digit year from 2000 onward for the selected term.');if(missing)notices.push('Some media did not arrive. Use “Attach figure / formula” under the affected question.');if(tex)notices.push('Raw LaTeX detected. This version does not typeset LaTeX; attach a correctly rendered formula image before sharing.');
+ const notices=[...state.warnings];if(questions&&year&&!validYear)notices.push('Enter a four-digit year from 2000 onward.');if(missing)notices.push('Some media did not arrive. Use “Attach figure / formula” under the affected question.');if(tex)notices.push('Raw LaTeX detected. This version does not typeset LaTeX; attach a correctly rendered formula image before sharing.');
  $('notice').hidden=!notices.length;$('notice').textContent=notices.join(' ');
 }
 function editable(el){el.contentEditable='true';el.classList.add('editable');el.setAttribute('aria-label','Edit question or option text');el.addEventListener('input',sync);el.addEventListener('paste',e=>{e.preventDefault();const sel=window.getSelection();if(!sel.rangeCount)return;const range=sel.getRangeAt(0);if(!el.contains(range.commonAncestorContainer))return;const html=e.clipboardData.getData('text/html');const safe=html?fragment(clean(html)):document.createTextNode(e.clipboardData.getData('text/plain'));range.deleteContents();range.insertNode(safe);sync();});}
@@ -101,7 +102,13 @@ $('paste').addEventListener('beforeinput',e=>e.preventDefault());
 $('html-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;if(file.size>25*1024*1024){alert('Choose an HTML file smaller than 25 MB.');return;}try{importHTML(await file.text());}catch{alert('The HTML file could not be read.');}e.target.value='';};
 for(const id of ['paper-title','term','year','exam','instructions'])$(id).addEventListener('input',sync);
 $('clear').onclick=()=>{state.items=[];state.warnings=[];render();};
-$('print').onclick=async()=>{sync();if($('print').disabled)return;await document.fonts.ready;const images=Array.from($('questions').querySelectorAll('img'));try{await Promise.all(images.map(img=>img.decode()));window.print();}catch{$('notice').hidden=false;$('notice').textContent='An attached image did not load. Replace or remove it before printing.';}};
+$('print').onclick=async()=>{
+ sync();if($('print').disabled)return;
+ const button=$('print');let failure='';state.pdfBusy=true;button.disabled=true;button.setAttribute('aria-busy','true');
+ try{const pdf=await window.PaperPDF.makePDF($('paper'),(done,total)=>{button.textContent='Creating PDF '+done+' / '+total;});const name=($('preview-title').textContent.replace(/[^\w -]/g,'').trim()||'Question Paper')+'.pdf';pdf.save(name);}
+ catch(error){failure='PDF could not be created: '+error.message;}
+ finally{state.pdfBusy=false;button.textContent='Download PDF ↓';button.removeAttribute('aria-busy');sync();if(failure){$('notice').hidden=false;$('notice').textContent=failure;}}
+};
 $('download').onclick=()=>{sync();if($('download').disabled)return;const paper=$('paper').cloneNode(true);paper.querySelectorAll('.q-tools').forEach(e=>e.remove());paper.querySelectorAll('[contenteditable]').forEach(e=>{e.removeAttribute('contenteditable');e.removeAttribute('aria-label');});const css='body{max-width:180mm;margin:20px auto;padding:16px;color:#222;font:11pt/1.5 Georgia,serif}h2{font-size:22pt}.paper-header{border-bottom:2px solid #333;margin-bottom:24px}.paper-kicker,.q-head,.paper-footer{font:9pt Arial,sans-serif}.q-head{display:flex;justify-content:space-between}.q-label{font-weight:bold}.question{margin:24px 0;break-inside:avoid}.passage{break-inside:auto}img,svg{max-width:100%;height:auto}img{max-height:180mm;object-fit:contain}table{width:100%;border-collapse:collapse}td,th{border:1px solid #aaa;padding:6px}.options li{padding:4px 0}.paper-footer{border-top:1px solid #aaa;padding-top:10px}@page{size:A4;margin:16mm}@media print{body{max-width:none;padding:0;margin:0}}';const title=document.createElement('span');title.textContent=$('preview-title').textContent;const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>'+title.innerHTML+'</title><style>'+css+'</style><body>'+paper.outerHTML+'</body></html>';const url=URL.createObjectURL(new Blob([html],{type:'text/html'}));const a=document.createElement('a');a.href=url;a.download=($('preview-title').textContent.replace(/[^\w -]/g,'').trim()||'question-paper')+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 const demo='<table class="qwr-table"><tr><th>ID</th><th>Question</th><th>Mark / Type</th><th>Answer</th><th>Score</th></tr><tr><td>1234567890</td><td><div class="qp-content">Evaluate <math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mrow><mn>1</mn><mo>+</mo><mn>3</mn></mrow><mn>2</mn></mfrac></math>.</div><span class="qwr-option">1111111111 : 1</span><span class="qwr-option qwr-option-correct">1111111112 : 2<i title="Correct option">✓</i><span class="qwr-your-answer">Your answer</span></span></td><td>1.0<br>MCQ</td><td>PRIVATE ANSWER</td><td>PRIVATE SCORE</td></tr><tr><td>1234567891</td><td><div class="qp-content">Find the area of this rectangle.<svg xmlns="http://www.w3.org/2000/svg" width="240" height="100" viewBox="0 0 240 100"><rect x="20" y="20" width="180" height="60" fill="none" stroke="black"/><text x="100" y="15" font-size="13">6 cm</text><text x="205" y="55" font-size="13">2 cm</text></svg></div><span class="qwr-option">1111111113 : 8 cm²</span><span class="qwr-option">1111111114 : 12 cm²</span></td><td>2.0<br>MCQ</td><td>PRIVATE</td><td>PRIVATE</td></tr></table>';
 $('example').onclick=()=>{importHTML(demo);$('paper-title').value='Mathematics — Sample Paper';$('term').value='Sept';$('year').value='2026';$('exam').value='Quiz 2';sync();};

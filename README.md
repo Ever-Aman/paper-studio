@@ -8,9 +8,9 @@ Open `index.html` in a current desktop Chrome, Edge, or Firefox browser. No inst
 
 1. On the Score Checker question view, select all and copy.
 2. Click the paste area and paste normally. Do not use “paste as plain text”.
-3. Enter the course title, term, and exam.
+3. Enter the subject name, term, year and exam. All four are required to enable downloads.
 4. Compare the paper with the source. Edit question or option text as needed. Attach diagram/formula screenshots where something is missing.
-5. Use **Print / Save as PDF**. Select A4 and disable browser headers/footers. Or download the paper as a portable HTML file with embedded images.
+5. Use **Download PDF** for a direct A4 PDF download. No print dialog is needed. Or download the paper as a portable HTML file with embedded images.
 
 Only questions, options, marks and passages are extracted. Student identifiers, response selections, scores and correctness indicators are excluded. There is no answer-key export. Paper text remains editable until export.
 
@@ -39,3 +39,5 @@ The site is hosted with GitHub Pages from the main branch. All parsing runs in t
 To run the browser self-checks, serve this folder locally, then open `tests.html`. The checks cover extraction, privacy filtering, MathML/SVG preservation, script removal, missing media and passages. The sample questions are synthetic.
 
 UI reference: [21st Preview Toolbar](https://21st.dev/@aadixc0de/components/preview-toolbar). The implementation uses native browser controls and no fetched component code.
+
+PDF export uses bundled jsPDF and html-to-image. Pages contain rendered images to preserve formulas and diagrams; PDF text is not selectable or searchable. Longer content is split at available whitespace. Third-party licenses are in `vendor/`.
