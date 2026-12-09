@@ -48,6 +48,6 @@ On the source page use Ctrl+S and choose **Webpage, Complete**. Save it in a new
 
 ## Document design
 
-The editor uses a compact neutral workspace, separate from the printed document. The preview, PDF and downloadable HTML share `paper.css`: a textbook worksheet layout with black serif text, generous spacing, large centered diagrams, a centered paper heading, term and exam details, question count and total marks where every mark is known, and a final answer key. Missing source answers are labelled rather than guessed. PDFs add page numbers and a running subject header on subsequent pages. Editing controls are excluded from exports.
+The editor uses a compact neutral workspace, separate from the printed document. The preview, PDF and downloadable HTML share `paper.css`: a textbook worksheet layout with black serif text, balanced option spacing, question numbers aligned with the first line, formulas at 1.2× text size, large centered diagrams, a centered paper heading, term and exam details, question count and total marks where every mark is known, and a final answer key. Missing source answers are labelled rather than guessed. PDFs add page numbers and a running subject header on subsequent pages. Editing controls are excluded from exports.
 
 Design reference: [21st Rich Text Editor](https://21st.dev/@mohammadshehadeh/components/rich-text-editor), for the compact editor workspace. The implementation keeps native controls and adds no editor dependencies.

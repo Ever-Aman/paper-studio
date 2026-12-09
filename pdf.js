@@ -34,7 +34,7 @@ async function makePDF(paper,onProgress=()=>{}){
     pdf.addImage(slice,'PNG',margin,y,width,slice.height*scale,undefined,'FAST');y+=slice.height*scale;offset=end;
     if(offset<canvas.height){pdf.addPage();y=margin;}
    }
-   y+=5;
+   y+=blocks[i].classList.contains('question')?3:5;
   }
   const subject=paper.querySelector('h2')?.textContent||'Question Paper';
   const pages=pdf.internal.getNumberOfPages();
