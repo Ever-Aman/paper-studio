@@ -1,0 +1,1 @@
+window.PAPER_IMAGE_SERVICE=location.hostname==='127.0.0.1'&&location.port==='8765'?'http://127.0.0.1:8787/image':location.hostname==='ever-aman.github.io'?'https://paper-studio-three.vercel.app/api/image':'/api/image';

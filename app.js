@@ -12,13 +12,15 @@ function clean(input){
  holder.querySelectorAll('.katex,mjx-container').forEach(el=>{const math=el.querySelector('math');if(math)el.replaceWith(math.cloneNode(true));});
  const prefix='m'+(++mediaSequence)+'-';const ids=new Map(Array.from(holder.querySelectorAll('[id]')).map(el=>[el.id,prefix+el.id]));
  function copy(node){
-  if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.textContent);
+  if(node.nodeType===Node.TEXT_NODE)return window.PaperLinkedImages.preview(node.textContent.trim())||document.createTextNode(node.textContent);
   if(node.nodeType!==Node.ELEMENT_NODE)return document.createDocumentFragment();
   const tag=node.localName.toLowerCase();
+  if(tag==='a'){const image=window.PaperLinkedImages.preview(node.getAttribute('href'));if(image)return image;}
   if(['script','style','iframe','object','embed','link','meta','input','button','textarea','select','annotation','annotation-xml'].includes(tag)||node.matches('.qwr-your-answer,.fas,.fa,[title="Correct option"],[title="Your answer"]'))return document.createDocumentFragment();
   if(tag==='canvas'){const p=document.createElement('span');p.className='missing-media';p.textContent='Canvas diagram missing. Attach a screenshot of this diagram.';return p;}
   if(tag==='img'){
    const src=node.getAttribute('src')||'';
+   const linked=window.PaperLinkedImages.preview(src,node.getAttribute('alt')||'Question diagram');if(linked)return linked;
    if(!/^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i.test(src)){
     const p=document.createElement('span');p.className='missing-media';p.textContent='Image missing. Attach the original diagram or a screenshot.';return p;
    }
@@ -70,15 +72,15 @@ function sync(){
  $('preview-meta').textContent=[term?[term,year].filter(Boolean).join(' '):'',$('exam').value.trim()].filter(Boolean).join(' — ');
  $('preview-instructions').textContent=$('instructions').value.trim();
  const questions=$('questions').querySelectorAll('.question:not(.passage)').length;
- const missing=$('questions').querySelectorAll('.missing-media').length;
+ const missing=$('questions').querySelectorAll('.missing-media,img.linked-image').length;
  $('count').textContent=questions?questions+' questions':'No questions yet';
  $('print').disabled=!questions||!!missing||!complete||state.pdfBusy;$('download').disabled=!questions||!!missing||!complete;$('clear').disabled=!state.items.length;
  $('status').textContent=questions?(!complete?'Enter subject name, term, year and exam to enable downloads.':missing?`${questions} questions imported. Replace or remove ${missing} missing media placeholder(s) before export.`:`${questions} questions ready. Review formulas and diagrams before exporting.`):'Ready when you are.';
  const tex=/\\\(|\\\[|\\frac\b|\\sqrt\b|\$[^$\n]+\$/.test($('questions').textContent);
- const notices=[...state.warnings];if(questions&&year&&!validYear)notices.push('Enter a four-digit year from 2000 onward.');if(missing)notices.push('Some media did not arrive. Use “Attach figure / formula” under the affected question.');if(tex)notices.push('Raw LaTeX detected. This version does not typeset LaTeX; attach a correctly rendered formula image before sharing.');
+ const notices=[...state.warnings];if(questions&&year&&!validYear)notices.push('Enter a four-digit year from 2000 onward.');if($('questions').querySelector('img.linked-image'))notices.push(window.PAPER_IMAGE_SERVICE?'Diagrams are being embedded. If a link has expired, reopen the paper in Score Checker and copy it again.':'Linked diagrams can be previewed. Automatic PDF embedding needs the image service; use the saved-page folder or attach an image meanwhile.');else if(missing)notices.push('Some media did not arrive. Use “Attach figure / formula” under the affected question.');if(tex)notices.push('Raw LaTeX detected. This version does not typeset LaTeX; attach a correctly rendered formula image before sharing.');
  $('notice').hidden=!notices.length;$('notice').textContent=notices.join(' ');
 }
-function editable(el){el.contentEditable='true';el.classList.add('editable');el.setAttribute('aria-label','Edit question or option text');el.addEventListener('input',sync);el.addEventListener('paste',e=>{e.preventDefault();const imageFile=Array.from(e.clipboardData.files).find(f=>/^image\/(png|jpeg|webp|gif)$/.test(f.type));if(imageFile){attachImage(imageFile,el.closest('.question'));return;}const sel=window.getSelection();if(!sel.rangeCount)return;const range=sel.getRangeAt(0);if(!el.contains(range.commonAncestorContainer))return;const html=e.clipboardData.getData('text/html');const safe=html?fragment(clean(html)):document.createTextNode(e.clipboardData.getData('text/plain'));range.deleteContents();range.insertNode(safe);sync();});}
+function editable(el){el.contentEditable='true';el.classList.add('editable');el.setAttribute('aria-label','Edit question or option text');el.addEventListener('input',sync);el.addEventListener('paste',e=>{e.preventDefault();const imageFile=Array.from(e.clipboardData.files).find(f=>/^image\/(png|jpeg|webp|gif)$/.test(f.type));if(imageFile){attachImage(imageFile,el.closest('.question'));return;}const sel=window.getSelection();if(!sel.rangeCount)return;const range=sel.getRangeAt(0);if(!el.contains(range.commonAncestorContainer))return;const html=e.clipboardData.getData('text/html');const safe=html?fragment(clean(html)):document.createTextNode(e.clipboardData.getData('text/plain'));range.deleteContents();range.insertNode(safe);sync();window.PaperLinkedImages.embed($('questions'),sync);});}
 function render(){
  $('questions').replaceChildren();let n=0,p=0;
  for(const item of state.items){
@@ -88,11 +90,11 @@ function render(){
   if(item.options.length){const list=document.createElement('ol');list.className='options';item.options.forEach((o,index)=>{const li=document.createElement('li'),body=document.createElement('span');body.className='option-body';body.innerHTML=o;editable(body);li.append(body);if(item.correctOptions.includes(index)){li.className='correct-answer';const badge=document.createElement('span');badge.className='answer-tag';badge.textContent='Correct answer';li.append(badge);}list.append(li);});section.append(list);}
   const tools=document.createElement('div');tools.className='q-tools';const input=document.createElement('input');input.type='file';input.accept='image/png,image/jpeg,image/webp,image/gif';input.hidden=true;const attach=document.createElement('button');attach.textContent='Attach figure / formula';attach.onclick=()=>input.click();input.onchange=()=>attachImage(input.files[0],section);
   const remove=document.createElement('button');remove.textContent='Remove '+(item.passage?'passage':'question');remove.onclick=()=>{state.items=state.items.filter(x=>x!==item);section.remove();let q=0,pass=0;$('questions').querySelectorAll('.question').forEach(s=>s.querySelector('.q-label').textContent=s.classList.contains('passage')?'PASSAGE '+(++pass):'QUESTION '+(++q));sync();};tools.append(attach,input,remove);section.append(tools);$('questions').append(section);
- }sync();
+ }sync();window.PaperLinkedImages.embed($('questions'),sync);
 }
 async function attachImage(file,section){
  if(!file)return;if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||file.size>20*1024*1024){alert('Choose a PNG, JPEG, WebP or GIF image smaller than 20 MB.');return;}
- const reader=new FileReader();reader.onerror=()=>alert('The image could not be read.');reader.onload=()=>{const img=document.createElement('img');img.alt='Attached question diagram or formula';img.src=reader.result;const missing=section.querySelector('.missing-media');if(missing)missing.replaceWith(img);else section.querySelector('.q-content').append(img);sync();};reader.readAsDataURL(file);
+ const reader=new FileReader();reader.onerror=()=>alert('The image could not be read.');reader.onload=()=>{const img=document.createElement('img');img.alt='Attached question diagram or formula';img.src=reader.result;const missing=section.querySelector('.missing-media,img.linked-image');if(missing)missing.replaceWith(img);else section.querySelector('.q-content').append(img);sync();};reader.readAsDataURL(file);
 }
 function importHTML(html){
  if(html.length>25*1024*1024){$('notice').hidden=false;$('notice').textContent='This page is larger than 25 MB. Copy only the question table or use smaller images.';return;}

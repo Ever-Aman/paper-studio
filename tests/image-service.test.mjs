@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {handleImage} from '../api/image.mjs';
+const target='https://storage.googleapis.com/score-checker/qpimages/test.JPG?X-Goog-Signature=test';
+const req=(url=target,origin='https://ever-aman.github.io')=>new Request('https://images.example/image',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({url})});
+let fetched=0;
+const image=async()=>{fetched++;return new Response(new Uint8Array([255,216,255]),{headers:{'Content-Type':'image/jpeg'}});};
+const valid=await handleImage(req(),image);assert.equal(valid.status,200);assert.equal(valid.headers.get('Access-Control-Allow-Origin'),'https://ever-aman.github.io');assert.equal(valid.headers.get('Cache-Control'),'no-store');assert.equal((await valid.arrayBuffer()).byteLength,3);
+for(const url of ['http://storage.googleapis.com/score-checker/qpimages/a?X-Goog-Signature=t','https://evil.example/x','https://storage.googleapis.com/other/private?X-Goog-Signature=t','https://user:pass@storage.googleapis.com/score-checker/qpimages/a?X-Goog-Signature=t','https://storage.googleapis.com/score-checker/qpimages/test.JPG'])assert.equal((await handleImage(req(url),image)).status,400);
+assert.equal((await handleImage(req(target,'https://evil.example'),image)).status,403);assert.equal(fetched,1);
+for(const status of [400,403])assert.equal((await handleImage(req(),async()=>new Response('',{status}))).status,410);
+assert.equal((await handleImage(req(),async()=>new Response('<html>',{headers:{'Content-Type':'text/html'}}))).status,415);
+const preflight=await handleImage(new Request('https://images.example/image',{method:'OPTIONS',headers:{Origin:'https://ever-aman.github.io'}}));assert.equal(preflight.status,204);
+console.log('Image service: valid image, origin, target, expiry, content type and preflight checks passed.');

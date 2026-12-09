@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Browser-only question paper maker with direct PDF download",
   "scripts": {
-    "check": "node --check app.js && node --check pdf.js && node --check saved-page.js"
+    "check": "node --check app.js && node --check pdf.js && node --check saved-page.js && node --check linked-images.js && node --check api/image.mjs"
   },
   "keywords": [],
   "author": "",

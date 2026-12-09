@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {"api/image.mjs": {"maxDuration": 25}},
+  "headers": [{"source": "/api/image", "headers": [{"key": "Cache-Control", "value": "no-store"}]}]
+}
