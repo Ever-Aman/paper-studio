@@ -17,8 +17,9 @@ async function makePDF(paper,onProgress=()=>{}){
   await document.fonts.ready;await Promise.all(Array.from(stage.querySelectorAll('img')).map(img=>img.decode()));
   const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
   const margin=18,width=174,bottom=276,height=258;let y=margin;
-  const blocks=[stage.querySelector('.paper-header'),...stage.querySelectorAll('.question'),stage.querySelector('.paper-footer')].filter(Boolean);
+  const blocks=[stage.querySelector('.paper-header'),...stage.querySelectorAll('.question'),stage.querySelector('.paper-footer'),stage.querySelector('.answer-header'),...stage.querySelectorAll('.answer-item'),stage.querySelector('.answer-note')].filter(Boolean);
   for(let i=0;i<blocks.length;i++){
+   if(blocks[i].classList.contains('answer-header')){pdf.addPage();y=margin;}
    onProgress(i+1,blocks.length);
    const canvas=await window.htmlToImage.toCanvas(blocks[i],{pixelRatio:2,backgroundColor:'#ffffff',skipFonts:true});
    if(!canvas.width||!canvas.height)throw Error('A question could not be rendered. Review its content and try again.');
@@ -38,9 +39,9 @@ async function makePDF(paper,onProgress=()=>{}){
   const subject=paper.querySelector('h2')?.textContent||'Question Paper';
   const pages=pdf.internal.getNumberOfPages();
   for(let page=1;page<=pages;page++){
-   pdf.setPage(page);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.setTextColor(100);pdf.setDrawColor(190);pdf.setLineWidth(.15);
+   pdf.setPage(page);pdf.setFont('times','normal');pdf.setFontSize(8);pdf.setTextColor(0);pdf.setDrawColor(0);pdf.setLineWidth(.15);
    if(page>1){pdf.text(pdf.splitTextToSize(subject,174)[0],18,11);pdf.line(18,14,192,14);}
-   pdf.line(18,282,192,282);pdf.text('Question Paper',18,287);pdf.text('Page '+page+' of '+pages,192,287,{align:'right'});
+   pdf.text('Page '+page+' of '+pages,105,287,{align:'center'});
   }
   pdf.setProperties({title:subject,creator:'Paper Studio'});return pdf;
  }finally{stage.remove();}

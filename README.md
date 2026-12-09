@@ -12,7 +12,7 @@ Open the website in a current desktop Chrome, Edge, or Firefox browser. Students
 4. Compare the paper with the source. Edit question or option text as needed. Attach diagram/formula screenshots where something is missing.
 5. Use **Download PDF** for a direct A4 PDF download. No print dialog is needed. Or download the paper as a portable HTML file with embedded images.
 
-Questions, options, marks and passages are extracted. Options explicitly marked correct by Score Checker are highlighted in the preview, PDF and HTML. Multiple correct options are supported. Student identifiers, response selections and score columns are excluded. Unmarked correct answers are not inferred. Paper text remains editable until export.
+Questions, options, marks and passages are extracted. Options explicitly marked correct by Score Checker are collected in an answer key at the end of the preview, PDF and HTML. The PDF answer key starts on a separate page. Question pages have no answer highlights. Multiple correct options are supported. Student identifiers, response selections and score columns are excluded. Unmarked correct answers are not inferred. Paper text remains editable until export.
 
 ## Media and mathematics
 
@@ -48,6 +48,6 @@ On the source page use Ctrl+S and choose **Webpage, Complete**. Save it in a new
 
 ## Document design
 
-The editor uses a compact neutral workspace, separate from the printed document. The preview, PDF and downloadable HTML share `paper.css`: a centered paper heading, term and exam details, question count and total marks where every mark is known, serif question text, numbered questions, and subtle correct-answer highlights. PDFs add page numbers and a running subject header on subsequent pages. Editing controls are excluded from exports.
+The editor uses a compact neutral workspace, separate from the printed document. The preview, PDF and downloadable HTML share `paper.css`: a textbook worksheet layout with black serif text, generous spacing, large centered diagrams, a centered paper heading, term and exam details, question count and total marks where every mark is known, and a final answer key. Missing source answers are labelled rather than guessed. PDFs add page numbers and a running subject header on subsequent pages. Editing controls are excluded from exports.
 
 Design reference: [21st Rich Text Editor](https://21st.dev/@mohammadshehadeh/components/rich-text-editor), for the compact editor workspace. The implementation keeps native controls and adds no editor dependencies.

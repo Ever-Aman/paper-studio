@@ -73,7 +73,7 @@ function sync(){
  $('preview-instructions').textContent=$('instructions').value.trim();
  const questions=$('questions').querySelectorAll('.question:not(.passage)').length;
  const missing=$('questions').querySelectorAll('.missing-media,img.linked-image').length;
- $('count').textContent=questions?questions+' questions':'No questions yet';
+ $('count').textContent=questions?questions+' questions':'No questions yet';updateAnswerKey();
  const rows=Array.from($('questions').querySelectorAll('.question:not(.passage)'));
  const summary=$('paper-summary');summary.replaceChildren();
  if(questions){const count=document.createElement('span');count.textContent=questions+' question'+(questions===1?'':'s');summary.append(count);if(rows.every(row=>row.dataset.marks!=='')){const marks=document.createElement('span');marks.textContent='Total marks: '+rows.reduce((total,row)=>total+Number(row.dataset.marks),0);summary.append(marks);}}
@@ -83,6 +83,16 @@ function sync(){
  const notices=[...state.warnings];if(questions&&year&&!validYear)notices.push('Enter a four-digit year from 2000 onward.');if($('questions').querySelector('img.linked-image'))notices.push(window.PAPER_IMAGE_SERVICE?'Diagrams are being embedded. If a link has expired, reopen the paper in Score Checker and copy it again.':'Linked diagrams can be previewed. Automatic PDF embedding needs the image service; use the saved-page folder or attach an image meanwhile.');else if(missing)notices.push('Some media did not arrive. Use “Attach figure / formula” under the affected question.');if(tex)notices.push('Raw LaTeX detected. This version does not typeset LaTeX; attach a correctly rendered formula image before sharing.');
  $('notice').hidden=!notices.length;$('notice').textContent=notices.join(' ');
 }
+function updateAnswerKey(){
+ const questions=Array.from($('questions').querySelectorAll('.question:not(.passage)'));
+ $('answer-key').hidden=!questions.length;$('answer-subject').textContent=$('preview-title').textContent;$('answer-list').replaceChildren();
+ questions.forEach((question,index)=>{
+  const row=document.createElement('div');row.className='answer-item';const number=document.createElement('span');number.className='answer-number';number.textContent='Q'+(index+1)+'.';const answers=document.createElement('div');
+  const options=Array.from(question.querySelectorAll('.options>li'));const correct=options.filter(option=>option.classList.contains('correct-answer'));
+  for(const option of correct){const choice=document.createElement('div');choice.className='answer-choice';const letter=document.createElement('span');letter.className='answer-letter';letter.textContent=String.fromCharCode(65+options.indexOf(option))+'.';const content=option.querySelector('.option-body').cloneNode(true);content.classList.remove('editable');content.removeAttribute('contenteditable');content.removeAttribute('aria-label');choice.append(letter,content);answers.append(choice);}
+  if(!correct.length){answers.className='answer-unknown';answers.textContent='Not available in source.';}row.append(number,answers);$('answer-list').append(row);
+ });
+}
 function editable(el){el.contentEditable='true';el.classList.add('editable');el.setAttribute('aria-label','Edit question or option text');el.addEventListener('input',sync);el.addEventListener('paste',e=>{e.preventDefault();const imageFile=Array.from(e.clipboardData.files).find(f=>/^image\/(png|jpeg|webp|gif)$/.test(f.type));if(imageFile){attachImage(imageFile,el.closest('.question'));return;}const sel=window.getSelection();if(!sel.rangeCount)return;const range=sel.getRangeAt(0);if(!el.contains(range.commonAncestorContainer))return;const html=e.clipboardData.getData('text/html');const safe=html?fragment(clean(html)):document.createTextNode(e.clipboardData.getData('text/plain'));range.deleteContents();range.insertNode(safe);sync();window.PaperLinkedImages.embed($('questions'),sync);});}
 function render(){
  $('questions').replaceChildren();let n=0,p=0;
@@ -90,7 +100,7 @@ function render(){
   const section=document.createElement('section');section.className='question'+(item.passage?' passage':'');section.dataset.marks=item.marks===null?'':String(item.marks);
   const head=document.createElement('div');head.className='q-head';const label=document.createElement('span');label.className='q-label';label.textContent=item.passage?'PASSAGE '+(++p):'Q'+(++n)+'.';const mark=document.createElement('span');mark.textContent=[item.type,item.marks===null?'':item.marks+' mark'+(item.marks===1?'':'s')].filter(Boolean).join(' · ');head.append(label,mark);
   const content=document.createElement('div');content.className='q-content';content.innerHTML=item.content;editable(content);section.append(head,content);
-  if(item.options.length){const list=document.createElement('ol');list.className='options';item.options.forEach((o,index)=>{const li=document.createElement('li'),body=document.createElement('span');body.className='option-body';body.innerHTML=o;editable(body);li.append(body);if(item.correctOptions.includes(index)){li.className='correct-answer';const badge=document.createElement('span');badge.className='answer-tag';badge.textContent='Correct answer';li.append(badge);}list.append(li);});section.append(list);}
+  if(item.options.length){const list=document.createElement('ol');list.className='options';item.options.forEach((o,index)=>{const li=document.createElement('li'),body=document.createElement('span');body.className='option-body';body.innerHTML=o;editable(body);li.append(body);if(item.correctOptions.includes(index))li.className='correct-answer';list.append(li);});section.append(list);}
   const tools=document.createElement('div');tools.className='q-tools';const input=document.createElement('input');input.type='file';input.accept='image/png,image/jpeg,image/webp,image/gif';input.hidden=true;const attach=document.createElement('button');attach.textContent='Attach figure / formula';attach.onclick=()=>input.click();input.onchange=()=>attachImage(input.files[0],section);
   const remove=document.createElement('button');remove.textContent='Remove '+(item.passage?'passage':'question');remove.onclick=()=>{state.items=state.items.filter(x=>x!==item);section.remove();let q=0,pass=0;$('questions').querySelectorAll('.question').forEach(s=>s.querySelector('.q-label').textContent=s.classList.contains('passage')?'PASSAGE '+(++pass):'Q'+(++q)+'.');sync();};tools.append(attach,input,remove);section.append(tools);$('questions').append(section);
  }sync();window.PaperLinkedImages.embed($('questions'),sync);
