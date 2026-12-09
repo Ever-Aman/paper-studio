@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 const $=id=>document.getElementById(id);
-const state={items:[],warnings:[],pdfBusy:false};
+const state={items:[],warnings:[],pdfBusy:false,pendingSavedFile:null};
 const HTML_TAGS=new Set('p div span br b strong i em u sub sup ul ol li table thead tbody tfoot tr td th blockquote pre code h3 h4 hr img'.split(' '));
 const MATH_TAGS=new Set('math mrow mi mn mo mtext mspace ms mfrac msqrt mroot msub msup msubsup munder mover munderover mfenced mtable mtr mtd menclose mpadded mphantom mstyle semantics'.split(' '));
 const SVG_TAGS=new Set('svg g path rect circle ellipse line polyline polygon text tspan defs use symbol'.split(' '));
@@ -112,16 +112,27 @@ async function attachImage(file,section){
 }
 function importHTML(html){
  if(html.length>25*1024*1024){$('notice').hidden=false;$('notice').textContent='This page is larger than 25 MB. Copy only the question table or use smaller images.';return;}
- try{const parsed=parse(html);state.items=parsed.items;state.warnings=[];render();$('status').textContent+=' Student responses, results and score columns were excluded.';}catch(error){$('notice').hidden=false;$('notice').textContent=error.message;}
+ try{const parsed=parse(html);clearSavedPageRequest();state.items=parsed.items;state.warnings=[];render();$('status').textContent+=' Student responses, results and score columns were excluded.';}catch(error){$('notice').hidden=false;$('notice').textContent=error.message;}
 }
 $('paste').addEventListener('paste',e=>{e.preventDefault();const html=e.clipboardData.getData('text/html');if(!html){$('notice').hidden=false;$('notice').textContent='Only plain text arrived. Copy normally (not “paste as plain text”), or open a saved HTML version. Diagrams and formula structure cannot be recovered from plain text.';return;}importHTML(html);});
 $('paste').addEventListener('beforeinput',e=>e.preventDefault());
+function clearSavedPageRequest(){state.pendingSavedFile=null;$('saved-page-help').hidden=true;}
+async function loadSavedPage(files){
+ const result=await window.PaperSavedPage.embedSavedPage(files);
+ if(result.missingLocal){
+  parse(result.html);state.pendingSavedFile=result.htmlFile;$('notice').hidden=true;
+  $('saved-page-message').textContent='This page needs '+result.missingLocal+' separately saved image'+(result.missingLocal===1?'':'s')+'. Choose its _files folder, or the parent folder containing the HTML and images.';
+  $('saved-page-help').hidden=false;return;
+ }
+ importHTML(result.html);
+}
 $('open-html').onclick=()=>$('html-file').click();
-$('open-folder').onclick=()=>$('page-folder').click();
-$('html-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;if(file.size>25*1024*1024){alert('Choose an HTML file smaller than 25 MB.');return;}try{importHTML(await file.text());}catch{alert('The HTML file could not be read.');}e.target.value='';};
-$('page-folder').onchange=async e=>{if(!e.target.files.length)return;$('status').textContent='Reading the saved page and its images…';try{const result=await window.PaperSavedPage.embedSavedPage(e.target.files);importHTML(result.html);}catch(error){sync();$('notice').hidden=false;$('notice').textContent=error.message;}e.target.value='';};
+$('open-folder').onclick=()=>{clearSavedPageRequest();$('page-folder').click();};
+$('choose-saved-images').onclick=()=>$('page-folder').click();
+$('html-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;clearSavedPageRequest();try{await loadSavedPage([file]);}catch(error){$('notice').hidden=false;$('notice').textContent=error.message;}finally{e.target.value='';}};
+$('page-folder').onchange=async e=>{if(!e.target.files.length)return;const files=Array.from(e.target.files);if(state.pendingSavedFile)files.push(state.pendingSavedFile);try{await loadSavedPage(files);}catch(error){$('notice').hidden=false;$('notice').textContent=error.message;}finally{e.target.value='';}};
 for(const id of ['paper-title','term','year','exam','instructions'])$(id).addEventListener('input',sync);
-$('clear').onclick=()=>{state.items=[];state.warnings=[];render();};
+$('clear').onclick=()=>{clearSavedPageRequest();state.items=[];state.warnings=[];render();};
 function paperFilename(){
  return ['paper-title','term','year','exam'].map(id=>$(id).value.trim()).join(' ').replace(/[<>:"/\\|?*\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim();
 }

@@ -44,7 +44,7 @@ PDF export uses bundled jsPDF and html-to-image. Pages contain rendered images t
 
 ## Import a saved page with diagrams
 
-On the source page use Ctrl+S and choose **Webpage, Complete**. Save it in a new folder. The HTML file and its companion `_files` folder must remain together. In Paper Studio select **Open page + images**, then choose that parent folder. Only files in the folder you select are read, locally. Referenced PNG, JPEG, GIF, WebP and standalone SVG diagrams are embedded before extraction. Ambiguous filenames are not guessed. If the browser did not save an image, attach it or a screenshot manually.
+On the source page use Ctrl+S and choose **Webpage, Complete**. Save it in a new folder. The HTML file and its companion `_files` folder must remain together. In Paper Studio select **Open page + images**, then choose that parent folder. If you select only the HTML through **Open saved HTML**, the importer detects separately saved question images and prompts **Choose image folder**. Select the companion `_files` folder or their parent folder to finish importing. Your current paper remains in place until the required local images are found. Only files in the folder you select are read, locally. Referenced PNG, JPEG, GIF, WebP and standalone SVG diagrams are embedded before extraction. Ambiguous filenames are not guessed. If the browser did not save an image, attach it or a screenshot manually.
 
 ## Document design
 
