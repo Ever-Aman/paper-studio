@@ -45,3 +45,9 @@ PDF export uses bundled jsPDF and html-to-image. Pages contain rendered images t
 ## Import a saved page with diagrams
 
 On the source page use Ctrl+S and choose **Webpage, Complete**. Save it in a new folder. The HTML file and its companion `_files` folder must remain together. In Paper Studio select **Open page + images**, then choose that parent folder. Only files in the folder you select are read, locally. Referenced PNG, JPEG, GIF, WebP and standalone SVG diagrams are embedded before extraction. Ambiguous filenames are not guessed. If the browser did not save an image, attach it or a screenshot manually.
+
+## Document design
+
+The editor uses a compact neutral workspace, separate from the printed document. The preview, PDF and downloadable HTML share `paper.css`: a centered paper heading, term and exam details, question count and total marks where every mark is known, serif question text, numbered questions, and subtle correct-answer highlights. PDFs add page numbers and a running subject header on subsequent pages. Editing controls are excluded from exports.
+
+Design reference: [21st Rich Text Editor](https://21st.dev/@mohammadshehadeh/components/rich-text-editor), for the compact editor workspace. The implementation keeps native controls and adds no editor dependencies.

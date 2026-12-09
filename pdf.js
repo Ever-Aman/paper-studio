@@ -12,11 +12,11 @@ function pageCut(canvas,start,limit){
 }
 async function makePDF(paper,onProgress=()=>{}){
  if(!window.jspdf||!window.htmlToImage)throw Error('PDF tools did not load. Reload this page and try again.');
- const stage=paper.cloneNode(true);stage.id='pdf-paper';stage.className='pdf-render';stage.querySelectorAll('.q-tools').forEach(e=>e.remove());stage.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));document.body.append(stage);
+ const stage=paper.cloneNode(true);stage.id='pdf-paper';stage.className='paper-document pdf-render';stage.querySelectorAll('.q-tools').forEach(e=>e.remove());stage.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));document.body.append(stage);
  try{
   await document.fonts.ready;await Promise.all(Array.from(stage.querySelectorAll('img')).map(img=>img.decode()));
   const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
-  const margin=14,width=182,bottom=283,height=269;let y=margin;
+  const margin=18,width=174,bottom=276,height=258;let y=margin;
   const blocks=[stage.querySelector('.paper-header'),...stage.querySelectorAll('.question'),stage.querySelector('.paper-footer')].filter(Boolean);
   for(let i=0;i<blocks.length;i++){
    onProgress(i+1,blocks.length);
@@ -35,7 +35,14 @@ async function makePDF(paper,onProgress=()=>{}){
    }
    y+=5;
   }
-  pdf.setProperties({title:paper.querySelector('h2')?.textContent||'Question Paper',creator:'Paper Studio'});return pdf;
+  const subject=paper.querySelector('h2')?.textContent||'Question Paper';
+  const pages=pdf.internal.getNumberOfPages();
+  for(let page=1;page<=pages;page++){
+   pdf.setPage(page);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.setTextColor(100);pdf.setDrawColor(190);pdf.setLineWidth(.15);
+   if(page>1){pdf.text(pdf.splitTextToSize(subject,174)[0],18,11);pdf.line(18,14,192,14);}
+   pdf.line(18,282,192,282);pdf.text('Question Paper',18,287);pdf.text('Page '+page+' of '+pages,192,287,{align:'right'});
+  }
+  pdf.setProperties({title:subject,creator:'Paper Studio'});return pdf;
  }finally{stage.remove();}
 }
 window.PaperPDF={makePDF,pageCut};
