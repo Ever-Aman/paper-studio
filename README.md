@@ -12,7 +12,7 @@ Open the website in a current desktop Chrome, Edge, or Firefox browser. Students
 4. Compare the paper with the source. Edit question or option text as needed. Attach diagram/formula screenshots where something is missing.
 5. Use **Download PDF** for a direct A4 PDF download. No print dialog is needed. Or download the paper as a portable HTML file with embedded images.
 
-Questions, options, marks and passages are extracted. Options explicitly marked correct by Score Checker are collected in an answer key at the end of the preview, PDF and HTML. The PDF answer key starts on a separate page. Question pages have no answer highlights. Multiple correct options are supported. Student identifiers, response selections and score columns are excluded. Unmarked correct answers are not inferred. Paper text remains editable until export.
+Questions, options, marks and passages are extracted. Options explicitly marked correct by Score Checker are collected in an answer key at the end of the preview, PDF and HTML. The PDF answer key starts on a separate page. Question pages have no answer highlights. SA, NAT and NUMERIC answer values appear only in the final key, labelled “Answer:” rather than as lettered options. Multiple correct options are supported. Student identifiers, response selections and score columns are excluded. Unmarked correct answers are not inferred. Paper text remains editable until export.
 
 ## Media and mathematics
 
