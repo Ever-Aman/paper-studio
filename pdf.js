@@ -15,6 +15,7 @@ async function makePDF(paper,onProgress=()=>{}){
  const stage=paper.cloneNode(true);stage.id='pdf-paper';stage.className='paper-document pdf-render';stage.querySelectorAll('.q-tools').forEach(e=>e.remove());stage.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));document.body.append(stage);
  try{
   await document.fonts.ready;await Promise.all(Array.from(stage.querySelectorAll('img')).map(img=>img.decode()));
+  window.PaperStudio.layoutPaperImages(stage);
   const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
   const margin=18,width=174,bottom=276,height=258;let y=margin;
   const blocks=[stage.querySelector('.paper-header'),...stage.querySelectorAll('.question'),stage.querySelector('.paper-footer'),stage.querySelector('.answer-header'),...stage.querySelectorAll('.answer-item'),stage.querySelector('.answer-note')].filter(Boolean);

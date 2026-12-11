@@ -25,6 +25,30 @@ document.querySelector('iframe').onload=async function(){
  check('Duplicate question tables are not duplicated',()=>{assert(p.parse(p.demo+p.demo).items.length===2);});
  const localFile=(name,contents,type,relative)=>{const file=new w.File([contents],name,{type});Object.defineProperty(file,'webkitRelativePath',{value:relative});return file;};
  const diagram=w.document.createElement('canvas');diagram.width=120;diagram.height=60;const ctx=diagram.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,120,60);ctx.strokeRect(10,10,100,40);ctx.fillStyle='black';ctx.fillText('Diagram',30,35);const png=Uint8Array.from(atob(diagram.toDataURL().split(',')[1]),c=>c.charCodeAt(0));
+ try {
+  const graphic=(width,height,alt)=>{
+   const canvas=w.document.createElement('canvas');
+   canvas.width=width;canvas.height=height;
+   return '<img src="'+canvas.toDataURL()+'" alt="'+alt+'">';
+  };
+  const formula=graphic(120,28,'Small equation');
+  const html=p.demo
+   .replace('Evaluate ','<p><span>Targets are </span>'+formula+', with noise.</p><p>'+graphic(120,100,'Tall chart')+'</p><p>See '+graphic(400,28,'Wide chart')+'</p><p>'+formula+'</p>')
+   .replace('1111111112 : 2','1111111112 : Result '+formula);
+  p.importHTML(html);
+  const content=w.document.querySelector('.q-content');
+  const [equation,tall,wide,standalone]=content.querySelectorAll('img');
+  const option=w.document.querySelector('.correct-answer img');
+  await Promise.all([equation,tall,wide,standalone,option].map(image=>image.decode()));
+  const label=content.querySelector('p span');
+  assert(w.getComputedStyle(equation).display==='inline-block','Equation should flow inline');
+  assert(equation.getBoundingClientRect().top<label.getBoundingClientRect().bottom,'Equation should share the text line');
+  for(const figure of [tall,wide,standalone])assert(w.getComputedStyle(figure).display==='block','Figure should stay on its own line');
+  assert(w.getComputedStyle(w.document.querySelector('.answer-choice img')).display==='inline-block','Answer key should retain inline layout');
+  content.style.width='155px';
+  assert(equation.getBoundingClientRect().top>=label.getBoundingClientRect().bottom,'Equation should wrap when the line runs out of space');
+  results.push('PASS Small equation images share the text line and wrap when needed');
+ }catch(e){results.push('FAIL Inline equation layout: '+e.message);}
  const remote='https://storage.googleapis.com/score-checker/qpimages/test.JPG?X-Goog-Signature=test';
  check('Recognizes copied diagram tags, links and image URLs',()=>{for(const html of ['<img src="'+remote+'">','<a href="'+remote+'">Diagram</a>',remote])assert(p.clean(html).includes('linked-image'));assert(!w.PaperLinkedImages.sourceURL('https://evil.example/diagram.png'));});
  {const originalFetch=w.fetch,endpoint=w.PAPER_IMAGE_SERVICE;let calls=0;
