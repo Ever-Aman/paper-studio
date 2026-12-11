@@ -64,7 +64,19 @@ function parse(html){
  if(!items.length)throw Error('No questions found. The current paper has been kept.');
  return {items,skipped};
 }
+function setImageLayout(image){
+ const textBlock=image.closest('p, div, li, td, th, blockquote, .option-body');
+ const inline=Boolean(image.naturalWidth&&image.naturalWidth<=360&&
+  image.naturalHeight&&image.naturalHeight<=60&&textBlock?.textContent.trim());
+ const changed=image.classList.contains('inline-image')!==inline;
+ image.classList.toggle('inline-image',inline);
+ return changed;
+}
+function layoutPaperImages(root){
+ root.querySelectorAll('img').forEach(setImageLayout);
+}
 function sync(){
+ layoutPaperImages($('questions'));
  $('preview-title').textContent=$('paper-title').value.trim()||'Subject Name';
  const term=$('term').value,year=$('year').value.trim();
  const validYear=/^\d{4}$/.test(year)&&Number(year)>=2000;
@@ -94,6 +106,10 @@ function updateAnswerKey(){
   if(!correct.length){answers.className='answer-unknown';answers.textContent='Not available in source.';}row.append(number,answers);$('answer-list').append(row);
  });
 }
+$('questions').addEventListener('load',event=>{
+ const image=event.target;
+ if(image instanceof HTMLImageElement&&setImageLayout(image)&&image.closest('.option-body'))updateAnswerKey();
+},true);
 function editable(el){el.contentEditable='true';el.classList.add('editable');el.setAttribute('aria-label','Edit question or option text');el.addEventListener('input',sync);el.addEventListener('paste',e=>{e.preventDefault();const imageFile=Array.from(e.clipboardData.files).find(f=>/^image\/(png|jpeg|webp|gif)$/.test(f.type));if(imageFile){attachImage(imageFile,el.closest('.question'));return;}const sel=window.getSelection();if(!sel.rangeCount)return;const range=sel.getRangeAt(0);if(!el.contains(range.commonAncestorContainer))return;const html=e.clipboardData.getData('text/html');const safe=html?fragment(clean(html)):document.createTextNode(e.clipboardData.getData('text/plain'));range.deleteContents();range.insertNode(safe);sync();window.PaperLinkedImages.embed($('questions'),sync);});}
 function render(){
  $('questions').replaceChildren();let n=0,p=0;
@@ -143,9 +159,19 @@ $('print').onclick=async()=>{
  catch(error){failure='PDF could not be created: '+error.message;}
  finally{state.pdfBusy=false;button.textContent='Download PDF ↓';button.removeAttribute('aria-busy');sync();if(failure){$('notice').hidden=false;$('notice').textContent=failure;}}
 };
-$('download').onclick=()=>{sync();if($('download').disabled)return;const paper=$('paper').cloneNode(true);paper.querySelectorAll('.q-tools').forEach(e=>e.remove());paper.querySelectorAll('[contenteditable]').forEach(e=>{e.removeAttribute('contenteditable');e.removeAttribute('aria-label');});const css=Array.from($('paper-styles').sheet.cssRules,rule=>rule.cssText).join('\n')+'body{margin:24px;background:white} .paper-document{border:0;box-shadow:none} @media print{body{margin:0}}';const title=document.createElement('span');title.textContent=$('preview-title').textContent;const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>'+title.innerHTML+'</title><style>'+css+'</style><body>'+paper.outerHTML+'</body></html>';const url=URL.createObjectURL(new Blob([html],{type:'text/html'}));const a=document.createElement('a');a.href=url;a.download=paperFilename()+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$('download').onclick=async()=>{
+ sync();if($('download').disabled)return;
+ const paper=$('paper').cloneNode(true),filename=paperFilename()+'.html';
+ await Promise.allSettled(Array.from(paper.querySelectorAll('img'),image=>image.decode()));
+ layoutPaperImages(paper);
+ paper.querySelectorAll('.q-tools').forEach(e=>e.remove());paper.querySelectorAll('[contenteditable]').forEach(e=>{e.removeAttribute('contenteditable');e.removeAttribute('aria-label');});
+ const css=Array.from($('paper-styles').sheet.cssRules,rule=>rule.cssText).join('\n')+'body{margin:24px;background:white} .paper-document{border:0;box-shadow:none} @media print{body{margin:0}}';
+ const title=paper.querySelector('#preview-title');
+ const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>'+title.innerHTML+'</title><style>'+css+'</style><body>'+paper.outerHTML+'</body></html>';
+ const url=URL.createObjectURL(new Blob([html],{type:'text/html'}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 const demo='<table class="qwr-table"><tr><th>ID</th><th>Question</th><th>Mark / Type</th><th>Answer</th><th>Score</th></tr><tr><td>1234567890</td><td><div class="qp-content">Evaluate <math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mrow><mn>1</mn><mo>+</mo><mn>3</mn></mrow><mn>2</mn></mfrac></math>.</div><span class="qwr-option">1111111111 : 1</span><span class="qwr-option qwr-option-correct">1111111112 : 2<i title="Correct option">✓</i><span class="qwr-your-answer">Your answer</span></span></td><td>1.0<br>MCQ</td><td>PRIVATE ANSWER</td><td>PRIVATE SCORE</td></tr><tr><td>1234567891</td><td><div class="qp-content">Find the area of this rectangle.<svg xmlns="http://www.w3.org/2000/svg" width="240" height="100" viewBox="0 0 240 100"><rect x="20" y="20" width="180" height="60" fill="none" stroke="black"/><text x="100" y="15" font-size="13">6 cm</text><text x="205" y="55" font-size="13">2 cm</text></svg></div><span class="qwr-option">1111111113 : 8 cm²</span><span class="qwr-option">1111111114 : 12 cm²</span></td><td>2.0<br>MCQ</td><td>PRIVATE</td><td>PRIVATE</td></tr></table>';
 $('example').onclick=()=>{importHTML(demo);$('paper-title').value='Mathematics — Sample Paper';$('term').value='Sept';$('year').value='2026';$('exam').value='Quiz 2';sync();};
 // Parser exports also support the browser checks.
-window.PaperStudio={parse,clean,importHTML,demo,paperFilename};sync();
+window.PaperStudio={parse,clean,importHTML,demo,paperFilename,layoutPaperImages};sync();
 })();
