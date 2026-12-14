@@ -89,7 +89,9 @@ function sync(){
  const rows=Array.from($('questions').querySelectorAll('.question:not(.passage)'));
  const summary=$('paper-summary');summary.replaceChildren();
  if(questions){const count=document.createElement('span');count.textContent=questions+' question'+(questions===1?'':'s');summary.append(count);if(rows.every(row=>row.dataset.marks!=='')){const marks=document.createElement('span');marks.textContent='Total marks: '+rows.reduce((total,row)=>total+Number(row.dataset.marks),0);summary.append(marks);}}
- $('print').disabled=!questions||!!missing||!complete||state.pdfBusy;$('download').disabled=!questions||!!missing||!complete;$('clear').disabled=!state.items.length;
+ const exportDisabled=!questions||!!missing||!complete;
+ $('print').disabled=$('print-searchable').disabled=exportDisabled||state.pdfBusy;
+ $('download').disabled=exportDisabled;$('clear').disabled=!state.items.length;
  $('status').textContent=questions?(!complete?'Enter subject name, term, year and exam to enable downloads.':missing?`${questions} questions imported. Replace or remove ${missing} missing media placeholder(s) before export.`:`${questions} questions ready. Review formulas and diagrams before exporting.`):'Ready when you are.';
  const tex=/\\\(|\\\[|\\frac\b|\\sqrt\b|\$[^$\n]+\$/.test($('questions').textContent);
  const notices=[...state.warnings];if(questions&&year&&!validYear)notices.push('Enter a four-digit year from 2000 onward.');if($('questions').querySelector('img.linked-image'))notices.push(window.PAPER_IMAGE_SERVICE?'Diagrams are being embedded. If a link has expired, reopen the paper in Score Checker and copy it again.':'Linked diagrams can be previewed. Automatic PDF embedding needs the image service; use the saved-page folder or attach an image meanwhile.');else if(missing)notices.push('Some media did not arrive. Use “Attach figure / formula” under the affected question.');if(tex)notices.push('Raw LaTeX detected. This version does not typeset LaTeX; attach a correctly rendered formula image before sharing.');
@@ -152,12 +154,37 @@ $('clear').onclick=()=>{clearSavedPageRequest();state.items=[];state.warnings=[]
 function paperFilename(){
  return ['paper-title','term','year','exam'].map(id=>$(id).value.trim()).join(' ').replace(/[<>:"/\\|?*\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim();
 }
+$('print-searchable').onclick=async()=>{
+ sync();
+ if($('print-searchable').disabled)return;
+ try{
+  await Promise.all([
+   document.fonts.ready,
+   ...Array.from($('paper').querySelectorAll('img'),image=>image.decode()),
+  ]);
+  sync();
+  if($('print-searchable').disabled)return;
+  const originalTitle=document.title;
+  const restoreTitle=()=>{document.title=originalTitle;};
+  window.addEventListener('afterprint',restoreTitle,{once:true});
+  document.title=paperFilename();
+  try{window.print();}
+  catch(error){
+   window.removeEventListener('afterprint',restoreTitle);
+   restoreTitle();
+   throw error;
+  }
+ }catch(error){
+  $('notice').textContent='Could not open the printable paper: '+error.message;
+  $('notice').hidden=false;
+ }
+};
 $('print').onclick=async()=>{
  sync();if($('print').disabled)return;
  const button=$('print');let failure='';state.pdfBusy=true;button.disabled=true;button.setAttribute('aria-busy','true');
  try{const pdf=await window.PaperPDF.makePDF($('paper'),(done,total)=>{button.textContent='Creating PDF '+done+' / '+total;});pdf.save(paperFilename()+'.pdf');}
  catch(error){failure='PDF could not be created: '+error.message;}
- finally{state.pdfBusy=false;button.textContent='Download PDF ↓';button.removeAttribute('aria-busy');sync();if(failure){$('notice').hidden=false;$('notice').textContent=failure;}}
+ finally{state.pdfBusy=false;button.textContent='Download image PDF';button.removeAttribute('aria-busy');sync();if(failure){$('notice').hidden=false;$('notice').textContent=failure;}}
 };
 $('download').onclick=async()=>{
  sync();if($('download').disabled)return;

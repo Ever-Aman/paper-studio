@@ -19,6 +19,28 @@ document.querySelector('iframe').onload=async function(){
  check('Uses MathML once for KaTeX rendered math',()=>{const safe=p.clean('<span class="katex"><span class="katex-mathml"><math><mi>x</mi></math></span><span class="katex-html">DUPLICATE</span></span>');assert(safe.includes('<math'));assert(!safe.includes('DUPLICATE'));});
  check('All four paper details are required for PDF',()=>{p.importHTML(p.demo);const fields={'paper-title':'Mathematics',term:'Sept',year:'2026',exam:'Quiz 2'};const set=(id,value)=>{const el=w.document.getElementById(id);el.value=value;el.dispatchEvent(new w.Event('input'));};for(const [id,value] of Object.entries(fields))set(id,value);assert(!w.document.getElementById('print').disabled);for(const [id,value] of Object.entries(fields)){set(id,'');assert(w.document.getElementById('print').disabled,id+' should be required');set(id,value);}set('year','26');assert(w.document.getElementById('print').disabled);set('year','2026');assert(!w.document.getElementById('print').disabled);});
  check('Download names include subject, term, year and exam',()=>{assert(p.paperFilename()==='Mathematics Sept 2026 Quiz 2');const subject=w.document.getElementById('paper-title');subject.value='Math / Statistics: I';assert(p.paperFilename()==='Math Statistics I Sept 2026 Quiz 2');subject.value='Mathematics';});
+ try{
+  const button=w.document.getElementById('print-searchable');
+  const originalPrint=w.print,originalTitle=w.document.title;
+  let printTitle;
+  w.print=()=>{
+   printTitle=w.document.title;
+   w.dispatchEvent(new w.Event('afterprint'));
+  };
+  try{
+   assert(!button.disabled);
+   await button.onclick();
+   assert(printTitle==='Mathematics Sept 2026 Quiz 2','Print dialog should use the paper filename');
+   assert(w.document.title===originalTitle,'Editor title should be restored');
+   printTitle=undefined;
+   p.importHTML(p.demo.replace('Evaluate ','<img src="https://example.com/chart.png">Evaluate '));
+   assert(button.disabled);
+   await button.onclick();
+   assert(printTitle===undefined,'Missing media should block searchable PDF export');
+   p.importHTML(p.demo);
+   results.push('PASS Searchable PDF opens the print dialog with the paper filename');
+  }finally{w.print=originalPrint;}
+ }catch(e){results.push('FAIL Searchable PDF: '+e.message);}
  check('Paper summary follows removals and omits unknown totals',()=>{p.importHTML(p.demo);assert(w.document.getElementById('paper-summary').textContent==='2 questionsTotal marks: 3');assert(w.document.querySelector('.q-label').textContent==='Q1.');w.document.querySelector('.q-tools button:last-child').click();assert(w.document.getElementById('paper-summary').textContent==='1 questionTotal marks: 2');assert(w.document.querySelector('.q-label').textContent==='Q1.');p.importHTML(p.demo.replace('1.0<br>MCQ','MCQ'));assert(!w.document.getElementById('paper-summary').textContent.includes('Total marks'));});
  check('Missing media blocks export',()=>{p.importHTML(p.demo.replace('Evaluate ','<img src="https://example.com/chart.png">Evaluate '));assert(w.document.getElementById('print').disabled);assert(w.document.querySelectorAll('.missing-media').length===1);});
  check('Confirmation rows skipped; passages retained',()=>{const html=p.demo.replace('</tr><tr>','</tr><tr><td>999999999</td><td><div class="qp-content">Are you sure? Cross check your hall ticket.</div></td><td>0.0 MCQ</td></tr><tr><td>888888888</td><td><div class="qp-content">Read this passage.</div></td><td></td></tr><tr>');const r=p.parse(html);assert(r.skipped===1);assert(r.items.length===3);assert(r.items[0].passage);});
